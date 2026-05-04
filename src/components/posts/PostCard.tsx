@@ -44,7 +44,12 @@ export function ClientPostCard({ post, href }: { post: ClientPost; href: string 
         </div>
       </div>
 
-      <RouteLine origin={post.origin_wilaya} destination={post.destination} />
+      <RouteLine
+        origin={post.origin_wilaya}
+        origin_commune={post.origin_commune}
+        destination={post.destination}
+        destination_commune={post.destination_commune}
+      />
 
       {post.description ? (
         <p className="line-clamp-3 text-sm text-[var(--color-fg-secondary)]">{post.description}</p>
@@ -92,7 +97,9 @@ export function ShipperPostCard({ post, href }: { post: ShipperPost; href: strin
 
       <RouteLine
         origin={post.origin_wilaya}
+        origin_commune={post.origin_commune}
         destination={post.destination}
+        destination_commune={post.destination_commune}
         passages={post.wilaya_passage || []}
       />
 

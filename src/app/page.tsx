@@ -32,7 +32,7 @@ const STEPS = [
 const VALUE_PROPS = [
   {
     icon: MapPin,
-    title: "All 58 wilayas",
+    title: "All 69 wilayas",
     description: "Coverage across Algeria — from coastal cities to the deep south.",
   },
   {
@@ -49,12 +49,51 @@ const VALUE_PROPS = [
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-[var(--color-surface-muted)]">
-      <header className="border-b border-[var(--color-border)] bg-white/80 backdrop-blur">
-        <div className="container-app flex h-16 items-center justify-between">
-          <Link href="/" className="text-2xl font-bold tracking-tight text-[var(--color-fg-primary)]">
-            <span className="text-[var(--color-brand-500)]">Tri</span>QI+
+    <main className="min-h-screen">
+      {/* Mobile-only design (exact replica of page.js) */}
+      <div className="flex min-h-screen flex-col bg-white px-6 pt-10 pb-8 w-full sm:hidden">
+        <div className="flex-1 flex flex-col items-center justify-center -mt-10">
+          <h1 className="text-6xl font-black tracking-tight mb-4">
+            <span className="text-[#e8172c]">Tri</span>
+            <span className="text-black">QI+</span>
+          </h1>
+
+          <p className="text-center text-gray-500 font-medium px-4 text-lg/snug">
+            Smarter routes. Secure your deliveries.
+          </p>
+        </div>
+
+        <div className="mt-auto flex flex-col gap-4 pb-6">
+          <Link href="/login" className="w-full">
+            <button className="w-full h-12 rounded-xl text-sm font-bold bg-[#e8172c] text-white hover:opacity-90 transition-opacity">
+              Login
+            </button>
           </Link>
+
+          <Link href="/signup" className="w-full">
+            <button className="w-full h-12 rounded-xl text-sm font-bold border-2 border-[#e8172c] text-[#e8172c] hover:bg-rose-50 transition-colors">
+              Sign Up
+            </button>
+          </Link>
+
+          <div className="text-center mt-4">
+            <Link
+              href="/forgot-password"
+              className="text-xs font-bold text-gray-800 hover:text-[#e8172c] transition-colors"
+            >
+              Request a New Password
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop design (Original page.tsx style) */}
+      <div className="hidden sm:block bg-[var(--color-surface-muted)]">
+        <header className="border-b border-[var(--color-border)] bg-white/80 backdrop-blur">
+          <div className="container-app flex h-16 items-center justify-between">
+            <Link href="/" className="text-2xl font-bold tracking-tight text-[var(--color-fg-primary)]">
+              <span className="text-[var(--color-brand-500)]">Tri</span>QI+
+            </Link>
           <nav className="flex items-center gap-3">
             <Link
               href="/login"
@@ -199,8 +238,9 @@ export default function HomePage() {
               Create account
             </Link>
           </div>
-        </div>
-      </footer>
+          </div>
+        </footer>
+      </div>
     </main>
   );
 }

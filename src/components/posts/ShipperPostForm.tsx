@@ -5,17 +5,21 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
-import { MultiSelect, Select } from "@/components/ui/Select";
+import { Select, MultiSelect } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { PhotoUploader } from "@/components/posts/PhotoUploader";
 import { ApiError, type ShipperPost } from "@/lib/api";
 import { WILAYAS } from "@/lib/wilayas";
+import { getCommunesForWilaya } from "@/lib/communes";
 
 const VEHICLE_TYPES = ["Motorcycle", "Small van", "Medium van", "Large van", "Truck"];
 
 export interface ShipperPostFormValues {
   origin_wilaya: string;
+  origin_commune?: string;
   destination: string;
+  destination_commune?: string;
   wilaya_passage: string[];
   type: string;
   weight: string;
@@ -28,7 +32,9 @@ export interface ShipperPostFormValues {
 
 const EMPTY: ShipperPostFormValues = {
   origin_wilaya: "",
+  origin_commune: "",
   destination: "",
+  destination_commune: "",
   wilaya_passage: [],
   type: "",
   weight: "",
@@ -42,7 +48,9 @@ const EMPTY: ShipperPostFormValues = {
 export function shipperPostToFormValues(post: ShipperPost): ShipperPostFormValues {
   return {
     origin_wilaya: post.origin_wilaya || "",
+    origin_commune: (post as any).origin_commune || "",
     destination: post.destination || "",
+    destination_commune: (post as any).destination_commune || "",
     wilaya_passage: post.wilaya_passage || [],
     type: post.type || "",
     weight: post.weight !== null ? String(post.weight) : "",
@@ -60,7 +68,9 @@ export interface ShipperPostFormProps {
   submitLabel: string;
   onSubmit: (values: {
     origin_wilaya: string;
+    origin_commune?: string;
     destination: string;
+    destination_commune?: string;
     wilaya_passage: string[];
     type: string;
     weight: number;
@@ -87,6 +97,9 @@ export function ShipperPostForm({
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const originCommunes = useMemo(() => getCommunesForWilaya(values.origin_wilaya), [values.origin_wilaya]);
+  const destCommunes = useMemo(() => getCommunesForWilaya(values.destination), [values.destination]);
+
   useEffect(() => {
     if (defaultPhone && !values.phone) {
       setValues((prev) => ({ ...prev, phone: defaultPhone }));
@@ -110,12 +123,6 @@ export function ShipperPostForm({
     return Boolean(
       values.origin_wilaya.trim() &&
         values.destination.trim() &&
-        values.origin_wilaya !== values.destination &&
-        values.type.trim() &&
-        values.weight &&
-        Number(values.weight) > 0 &&
-        values.volume &&
-        Number(values.volume) > 0 &&
         values.phone.trim()
     );
   }, [values]);
@@ -124,20 +131,22 @@ export function ShipperPostForm({
     event.preventDefault();
     setError("");
     if (!isValid) {
-      setError("Fill in the required fields. Origin and destination must differ.");
+      setError("Please fill in the required fields: Origin, Destination, and Phone.");
       return;
     }
     setIsSubmitting(true);
     try {
       await onSubmit({
         origin_wilaya: values.origin_wilaya,
+        origin_commune: values.origin_commune || undefined,
         destination: values.destination,
+        destination_commune: values.destination_commune || undefined,
         wilaya_passage: values.wilaya_passage.filter(
           (entry) => entry !== values.origin_wilaya && entry !== values.destination
         ),
-        type: values.type,
-        weight: Number(values.weight),
-        volume: Number(values.volume),
+        type: values.type || "Other",
+        weight: values.weight ? Number(values.weight) : 0,
+        volume: values.volume ? Number(values.volume) : 0,
         phone: values.phone.trim(),
         description: values.description.trim() || null,
         availability_date: values.availability_date || null,
@@ -155,20 +164,49 @@ export function ShipperPostForm({
       <Card>
         <CardHeader title="Route" description="Where the trip starts, passes through and ends." />
         <div className="mt-5 grid gap-4">
-          <Select
-            label="Origin"
-            placeholder="Select origin wilaya"
-            value={values.origin_wilaya}
-            onChange={(value) => set("origin_wilaya", value)}
-            options={WILAYAS}
-          />
-          <Select
-            label="Destination"
-            placeholder="Select destination wilaya"
-            value={values.destination}
-            onChange={(value) => set("destination", value)}
-            options={WILAYAS}
-          />
+          <div className="flex flex-col gap-1.5">
+            <Select
+              label="Origin"
+              placeholder="Select origin wilaya"
+              value={values.origin_wilaya}
+              onChange={(value) => {
+                set("origin_wilaya", value);
+                set("origin_commune", "");
+              }}
+              options={WILAYAS}
+            />
+            {values.origin_wilaya && originCommunes.length > 0 && (
+              <Select
+                placeholder="Select commune (Optional)"
+                value={values.origin_commune || ""}
+                onChange={(v) => set("origin_commune", v)}
+                options={originCommunes}
+                className="animate-in fade-in slide-in-from-top-1"
+              />
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Select
+              label="Destination"
+              placeholder="Select destination wilaya"
+              value={values.destination}
+              onChange={(value) => {
+                set("destination", value);
+                set("destination_commune", "");
+              }}
+              options={WILAYAS}
+            />
+            {values.destination && destCommunes.length > 0 && (
+              <Select
+                placeholder="Select commune (Optional)"
+                value={values.destination_commune || ""}
+                onChange={(v) => set("destination_commune", v)}
+                options={destCommunes}
+                className="animate-in fade-in slide-in-from-top-1"
+              />
+            )}
+          </div>
           <MultiSelect
             label="Pass-through wilayas (optional)"
             placeholder="Add a stop"
@@ -176,11 +214,10 @@ export function ShipperPostForm({
             onChange={(next) => set("wilaya_passage", next)}
             options={passageOptions}
           />
-          <Input
+          <DatePicker
             label="Departure date (optional)"
-            type="date"
             value={values.availability_date}
-            onChange={(event) => set("availability_date", event.target.value)}
+            onChange={(date) => set("availability_date", date)}
           />
         </div>
       </Card>
@@ -189,7 +226,7 @@ export function ShipperPostForm({
         <CardHeader title="Vehicle" description="Tell clients how much you can carry." />
         <div className="mt-5 grid gap-4">
           <Select
-            label="Vehicle type"
+            label="Vehicle type (optional)"
             placeholder="Choose a vehicle"
             value={values.type}
             onChange={(value) => set("type", value)}
@@ -197,7 +234,7 @@ export function ShipperPostForm({
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
-              label="Available weight"
+              label="Available weight (optional)"
               type="number"
               inputMode="decimal"
               min={0}
@@ -205,10 +242,9 @@ export function ShipperPostForm({
               rightAddon="kg"
               value={values.weight}
               onChange={(event) => set("weight", event.target.value)}
-              required
             />
             <Input
-              label="Available volume"
+              label="Available volume (optional)"
               type="number"
               inputMode="decimal"
               min={0}
@@ -216,7 +252,6 @@ export function ShipperPostForm({
               rightAddon="m³"
               value={values.volume}
               onChange={(event) => set("volume", event.target.value)}
-              required
             />
           </div>
           <Textarea
@@ -251,7 +286,6 @@ export function ShipperPostForm({
             placeholder="6 12 34 56 78"
             value={values.phone}
             onChange={(event) => set("phone", event.target.value)}
-            required
           />
         </div>
       </Card>

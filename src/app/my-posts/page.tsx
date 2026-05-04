@@ -35,6 +35,7 @@ function MyPostsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ id: number; type: Tab } | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -54,30 +55,32 @@ function MyPostsContent() {
     if (isReady) load();
   }, [isReady, load]);
 
-  const handleDeleteClient = async (id: number) => {
-    if (!window.confirm("Delete this delivery request? This cannot be undone.")) return;
+  const handleDelete = async () => {
+    if (!confirmDelete) return;
+    const { id, type } = confirmDelete;
     setDeletingId(id);
+    setConfirmDelete(null);
     try {
-      await postsApi.deleteClient(id);
-      setClientPosts((posts) => posts.filter((post) => post.id !== id));
+      if (type === "client") {
+        await postsApi.deleteClient(id);
+        setClientPosts((posts) => posts.filter((p) => p.id !== id));
+      } else {
+        await postsApi.deleteShipper(id);
+        setShipperPosts((posts) => posts.filter((p) => p.id !== id));
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to delete the request.");
+      setError(err instanceof ApiError ? err.message : "Unable to delete the post.");
     } finally {
       setDeletingId(null);
     }
   };
 
-  const handleDeleteShipper = async (id: number) => {
-    if (!window.confirm("Delete this trip? This cannot be undone.")) return;
-    setDeletingId(id);
-    try {
-      await postsApi.deleteShipper(id);
-      setShipperPosts((posts) => posts.filter((post) => post.id !== id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to delete the trip.");
-    } finally {
-      setDeletingId(null);
-    }
+  const handleDeleteClient = (id: number) => {
+    setConfirmDelete({ id, type: "client" });
+  };
+
+  const handleDeleteShipper = (id: number) => {
+    setConfirmDelete({ id, type: "shipper" });
   };
 
   const counts = useMemo(
@@ -91,15 +94,6 @@ function MyPostsContent() {
         <PageHeader
           title="My posts"
           description="Manage the requests and trips you have published."
-          trailing={
-            <Link
-              href="/post"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--color-brand-500)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-brand-600)]"
-            >
-              <Plus size={16} />
-              New post
-            </Link>
-          }
         />
 
         <div className="mt-6 inline-flex rounded-xl bg-[var(--color-surface-subtle)] p-1 text-sm font-semibold">
@@ -126,6 +120,44 @@ function MyPostsContent() {
         </div>
 
         {error ? <Alert tone="error" className="mt-4">{error}</Alert> : null}
+
+        {confirmDelete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200">
+            <div className="w-full max-w-sm animate-in zoom-in-95 duration-200">
+              <Card padding="lg" className="shadow-xl">
+                <div className="flex flex-col gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-[var(--color-danger)]">
+                    <Trash2 size={24} />
+                  </div>
+                  
+                  <div>
+                    <h3 className="text-lg font-bold text-[var(--color-fg-primary)]">Confirm Deletion</h3>
+                    <p className="mt-1 text-sm text-[var(--color-fg-muted)]">
+                      Are you sure you want to delete this {confirmDelete.type === "client" ? "request" : "trip"}? 
+                      This action cannot be undone.
+                    </p>
+                  </div>
+
+                  <div className="mt-2 flex flex-col gap-2">
+                    <Button
+                      className="w-full bg-[var(--color-danger)] text-white border-none"
+                      onClick={handleDelete}
+                    >
+                      Delete Forever
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="w-full text-[var(--color-fg-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-fg-primary)]"
+                      onClick={() => setConfirmDelete(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          </div>
+        )}
 
         <div className="mt-6">
           {isLoading ? (

@@ -6,6 +6,9 @@ import { authApi, getStoredUser, getToken, type AuthSummary } from "./api";
 
 const STORAGE_KEY = "triqi_user";
 
+let lastRawUser: string | null = null;
+let cachedUser: AuthSummary | null = null;
+
 function subscribe(listener: () => void) {
   if (typeof window === "undefined") return () => {};
   const handler = (event: StorageEvent) => {
@@ -16,7 +19,17 @@ function subscribe(listener: () => void) {
 }
 
 function getSnapshot(): AuthSummary | null {
-  return getStoredUser();
+  if (typeof window === "undefined") return null;
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+  if (raw !== lastRawUser) {
+    lastRawUser = raw;
+    try {
+      cachedUser = raw ? JSON.parse(raw) : null;
+    } catch {
+      cachedUser = null;
+    }
+  }
+  return cachedUser;
 }
 
 function getServerSnapshot(): AuthSummary | null {

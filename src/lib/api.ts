@@ -49,7 +49,9 @@ export interface ClientPost {
   id: number;
   user: number | null;
   origin_wilaya: string;
+  origin_commune?: string | null;
   destination: string;
+  destination_commune?: string | null;
   weight: number | null;
   volume: number | null;
   description: string | null;
@@ -64,7 +66,9 @@ export interface ShipperPost {
   id: number;
   user: number | null;
   origin_wilaya: string;
+  origin_commune?: string | null;
   destination: string;
+  destination_commune?: string | null;
   wilaya_passage: string[];
   type: string | null;
   weight: number | null;

@@ -30,7 +30,15 @@ export default function ShipperFeedPage() {
   const [filters, setFilters] = useState<PostFiltersValue>({
     query: "",
     origin: "",
+    origin_commune: "",
     destination: "",
+    destination_commune: "",
+    min_weight: "",
+    max_weight: "",
+    min_volume: "",
+    max_volume: "",
+    date_from: "",
+    date_to: "",
   });
   const [vehicleFilter, setVehicleFilter] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
@@ -38,7 +46,7 @@ export default function ShipperFeedPage() {
 
   const filtersKey = useMemo(
     () =>
-      `${filters.query.trim()}|${filters.origin}|${filters.destination}|${vehicleFilter}`,
+      `${filters.query.trim()}|${filters.origin}|${filters.origin_commune}|${filters.destination}|${filters.destination_commune}|${filters.min_weight}|${filters.max_weight}|${filters.min_volume}|${filters.max_volume}|${filters.date_from}|${filters.date_to}|${vehicleFilter}`,
     [filters, vehicleFilter]
   );
 
@@ -50,7 +58,15 @@ export default function ShipperFeedPage() {
         const data = await postsApi.listShipper({
           q: filters.query.trim() || undefined,
           origin_wilaya: filters.origin || undefined,
+          origin_commune: filters.origin_commune || undefined,
           destination: filters.destination || undefined,
+          destination_commune: filters.destination_commune || undefined,
+          min_weight: filters.min_weight || undefined,
+          max_weight: filters.max_weight || undefined,
+          min_volume: filters.min_volume || undefined,
+          max_volume: filters.max_volume || undefined,
+          date_from: filters.date_from || undefined,
+          date_to: filters.date_to || undefined,
           type: vehicleFilter || undefined,
         });
         if (!signal?.aborted) setPosts(data);
@@ -62,7 +78,7 @@ export default function ShipperFeedPage() {
         if (!signal?.aborted) setIsLoading(false);
       }
     },
-    [filters.query, filters.origin, filters.destination, vehicleFilter]
+    [filters, vehicleFilter]
   );
 
   useEffect(() => {
@@ -78,7 +94,7 @@ export default function ShipperFeedPage() {
   }, [filtersKey, isReady, load]);
 
   const hasActiveFilters = Boolean(
-    filters.query.trim() || filters.origin || filters.destination || vehicleFilter
+    filters.query.trim() || filters.origin || filters.origin_commune || filters.destination || filters.destination_commune || filters.min_weight || filters.min_volume || filters.date || vehicleFilter
   );
 
   const vehicleSelector = (
@@ -110,15 +126,6 @@ export default function ShipperFeedPage() {
         <PageHeader
           title="Available trips"
           description="Find a shipper traveling your route."
-          trailing={
-            <Link
-              href="/post/shipper"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--color-brand-500)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-brand-600)]"
-            >
-              <Plus size={16} />
-              Offer a trip
-            </Link>
-          }
         />
 
         <Card className="mt-6">

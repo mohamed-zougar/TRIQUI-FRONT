@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+"use client";
+
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -11,6 +13,7 @@ import {
   Plus,
   Truck,
   UserRound,
+  X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { logout } from "@/lib/auth";
@@ -63,7 +66,26 @@ export function AppShell({ user, children, showNav = true }: AppShellProps) {
 
   return (
     <div className="min-h-screen bg-[var(--color-surface-muted)] pb-20 lg:pb-0">
-      <header className="sticky top-0 z-30 border-b border-[var(--color-border)] bg-white/95 backdrop-blur">
+      {/* Mobile Top Brand Bar */}
+      <div className="sticky top-0 z-40 bg-[var(--color-brand-500)] px-4 py-3 shadow-md lg:hidden">
+        <div className="flex items-center justify-between">
+          <div className="flex flex-col">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-white/70">Welcome back</span>
+            <h2 className="text-lg font-black text-white leading-tight">
+              {user?.firstName || "User"}
+            </h2>
+          </div>
+          <Link href="/profile" className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-white/20 bg-white/10 backdrop-blur-sm">
+            <Avatar
+              src={user?.profilePictureUrl}
+              name={`${user?.firstName} ${user?.lastName ?? ""}`}
+              size={32}
+            />
+          </Link>
+        </div>
+      </div>
+
+      <header className="sticky top-0 z-30 hidden border-b border-[var(--color-border)] bg-white/95 backdrop-blur lg:block">
         <div className="container-app flex h-16 items-center justify-between gap-4">
           <Link href="/client" className="flex items-center gap-2">
             <span className="text-xl font-bold tracking-tight text-[var(--color-fg-primary)]">
@@ -138,28 +160,111 @@ export function AppShell({ user, children, showNav = true }: AppShellProps) {
 }
 
 function BottomNav({ pathname }: { pathname: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-border)] bg-white pb-[max(env(safe-area-inset-bottom),0.25rem)] lg:hidden">
-      <div className="grid h-16 grid-cols-4 items-stretch">
-        {NAV_ITEMS.map((item) => {
-          const isActive = item.matches ? item.matches(pathname) : pathname === item.href;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
+    <>
+      {/* Mobile Creation Overlay */}
+      {isOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div 
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in" 
+            onClick={() => setIsOpen(false)}
+          />
+          <div 
+            className="absolute inset-x-0 bottom-0 p-4 transition-transform duration-1000 ease-in-out animate-in slide-in-from-bottom-[500px]" 
+          >
+            <div className="flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-[0_-8px_30px_rgb(0,0,0,0.12)] border border-[var(--color-border)]">
+              <Link
+                href="/post/shipper"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-3 rounded-xl p-4 transition-colors hover:bg-[var(--color-surface-subtle)]"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-brand-100)] text-[var(--color-brand-600)]">
+                  <Truck size={20} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-semibold text-[var(--color-fg-primary)]">Offer a trip</span>
+                  <span className="text-xs text-[var(--color-fg-muted)]">Post your vehicle availability</span>
+                </div>
+              </Link>
+              <div className="h-px bg-[var(--color-border)] opacity-50 mx-2" />
+              <Link
+                href="/post/client"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-3 rounded-xl p-4 transition-colors hover:bg-[var(--color-surface-subtle)]"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                  <Package size={20} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-semibold text-[var(--color-fg-primary)]">Request delivery</span>
+                  <span className="text-xs text-[var(--color-fg-muted)]">Post items you need to move</span>
+                </div>
+              </Link>
+            </div>
+            <button 
+              onClick={() => setIsOpen(false)}
+              className="mt-3 flex h-14 w-full items-center justify-center rounded-2xl bg-white font-semibold text-[var(--color-fg-primary)] shadow-sm border border-[var(--color-border)]"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-border)] bg-white pb-[max(env(safe-area-inset-bottom),0.25rem)] lg:hidden">
+        <div className="relative grid h-16 grid-cols-5 items-stretch">
+          {NAV_ITEMS.slice(0, 2).map((item) => {
+            const isActive = item.matches ? item.matches(pathname) : pathname === item.href;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium",
+                  isActive ? "text-[var(--color-brand-500)]" : "text-[var(--color-fg-muted)]"
+                )}
+              >
+                <Icon size={20} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+
+          <div className="flex items-center justify-center">
+            <button
+              onClick={() => setIsOpen(!isOpen)}
               className={cn(
-                "flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium",
-                isActive ? "text-[var(--color-brand-500)]" : "text-[var(--color-fg-muted)]"
+                "flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-brand-500)] text-white shadow-lg transition-transform active:scale-95",
+                isOpen && "rotate-45 bg-[var(--color-fg-primary)]"
               )}
             >
-              <Icon size={20} />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+              <Plus size={24} />
+            </button>
+          </div>
+
+          {NAV_ITEMS.slice(2).map((item) => {
+            const isActive = item.matches ? item.matches(pathname) : pathname === item.href;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium",
+                  isActive ? "text-[var(--color-brand-500)]" : "text-[var(--color-fg-muted)]"
+                )}
+              >
+                <Icon size={20} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </>
   );
 }
 

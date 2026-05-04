@@ -132,7 +132,9 @@ export default function ShipperPostDetailsPage({ params }: Params) {
 
             <RouteLine
               origin={post.origin_wilaya}
+              origin_commune={post.origin_commune}
               destination={post.destination}
+              destination_commune={post.destination_commune}
               passages={post.wilaya_passage || []}
             />
           </Card>

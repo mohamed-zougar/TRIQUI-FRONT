@@ -345,9 +345,19 @@ export default function ProfilePage() {
                 {!isEnterprise ? (
                   <Input
                     label="Date of birth"
-                    type="date"
+                    type="text"
+                    placeholder="DD/MM/YYYY"
                     value={form.dateOfBirth}
-                    onChange={(e) => updateField("dateOfBirth", e.target.value)}
+                    onChange={(e) => {
+                      let val = e.target.value.replace(/\D/g, "");
+                      if (val.length > 8) val = val.slice(0, 8);
+                      if (val.length > 4) {
+                        val = `${val.slice(0, 2)}/${val.slice(2, 4)}/${val.slice(4)}`;
+                      } else if (val.length > 2) {
+                        val = `${val.slice(0, 2)}/${val.slice(2)}`;
+                      }
+                      updateField("dateOfBirth", val);
+                    }}
                     disabled={!isEditing}
                   />
                 ) : null}

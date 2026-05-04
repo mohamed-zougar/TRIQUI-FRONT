@@ -22,6 +22,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
   const isPassword = type === "password";
   const inputType = isPassword ? (visible ? "text" : "password") : type;
 
+  // Force placeholder for date inputs to show format hint
+  const placeholder = rest.placeholder || (type === "date" ? "DD/MM/YYYY" : undefined);
+
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       {label ? (
@@ -47,7 +50,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
           ref={ref}
           id={inputId}
           type={inputType}
-          className="flex-1 min-w-0 bg-transparent text-[var(--color-fg-primary)] placeholder:text-[var(--color-fg-subtle)] outline-none"
+          placeholder={placeholder}
+          className="flex-1 min-w-0 bg-transparent text-[var(--color-fg-primary)] placeholder:text-[var(--color-fg-subtle)] outline-none [color-scheme:light] [&::-webkit-calendar-picker-indicator]:invert-[0.2] [&::-webkit-calendar-picker-indicator]:hue-rotate-[320deg] [&::-webkit-calendar-picker-indicator]:brightness-[0.8]"
           {...rest}
         />
 

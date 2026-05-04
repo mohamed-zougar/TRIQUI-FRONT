@@ -20,13 +20,21 @@ export default function ClientFeedPage() {
   const [filters, setFilters] = useState<PostFiltersValue>({
     query: "",
     origin: "",
+    origin_commune: "",
     destination: "",
+    destination_commune: "",
+    min_weight: "",
+    max_weight: "",
+    min_volume: "",
+    max_volume: "",
+    date_from: "",
+    date_to: "",
   });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   const filtersKey = useMemo(
-    () => `${filters.query.trim()}|${filters.origin}|${filters.destination}`,
+    () => `${filters.query.trim()}|${filters.origin}|${filters.origin_commune}|${filters.destination}|${filters.destination_commune}|${filters.min_weight}|${filters.max_weight}|${filters.min_volume}|${filters.max_volume}|${filters.date_from}|${filters.date_to}`,
     [filters]
   );
 
@@ -38,7 +46,15 @@ export default function ClientFeedPage() {
         const data = await postsApi.listClient({
           q: filters.query.trim() || undefined,
           origin_wilaya: filters.origin || undefined,
+          origin_commune: filters.origin_commune || undefined,
           destination: filters.destination || undefined,
+          destination_commune: filters.destination_commune || undefined,
+          min_weight: filters.min_weight || undefined,
+          max_weight: filters.max_weight || undefined,
+          min_volume: filters.min_volume || undefined,
+          max_volume: filters.max_volume || undefined,
+          date_from: filters.date_from || undefined,
+          date_to: filters.date_to || undefined,
         });
         if (!signal?.aborted) setPosts(data);
       } catch (err) {
@@ -49,7 +65,7 @@ export default function ClientFeedPage() {
         if (!signal?.aborted) setIsLoading(false);
       }
     },
-    [filters.query, filters.origin, filters.destination]
+    [filters]
   );
 
   useEffect(() => {
@@ -65,7 +81,7 @@ export default function ClientFeedPage() {
   }, [filtersKey, isReady, load]);
 
   const hasActiveFilters = Boolean(
-    filters.query.trim() || filters.origin || filters.destination
+    filters.query.trim() || filters.origin || filters.origin_commune || filters.destination || filters.destination_commune || filters.min_weight || filters.min_volume || filters.date
   );
 
   return (
@@ -74,15 +90,6 @@ export default function ClientFeedPage() {
         <PageHeader
           title="Delivery requests"
           description="Browse what clients across Algeria are sending."
-          trailing={
-            <Link
-              href="/post/client"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--color-brand-500)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-brand-600)]"
-            >
-              <Plus size={16} />
-              Post a request
-            </Link>
-          }
         />
 
         <Card className="mt-6">

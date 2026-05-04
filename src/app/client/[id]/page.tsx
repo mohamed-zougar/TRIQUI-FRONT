@@ -130,7 +130,12 @@ export default function ClientPostDetailsPage({ params }: Params) {
 
             <hr className="my-5 border-[var(--color-border)]" />
 
-            <RouteLine origin={post.origin_wilaya} destination={post.destination} />
+            <RouteLine
+              origin={post.origin_wilaya}
+              origin_commune={post.origin_commune}
+              destination={post.destination}
+              destination_commune={post.destination_commune}
+            />
           </Card>
 
           <div className="grid gap-5">

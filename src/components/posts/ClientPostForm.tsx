@@ -7,13 +7,17 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { PhotoUploader } from "@/components/posts/PhotoUploader";
 import { ApiError, type ClientPost } from "@/lib/api";
 import { WILAYAS } from "@/lib/wilayas";
+import { getCommunesForWilaya } from "@/lib/communes";
 
 export interface ClientPostFormValues {
   origin_wilaya: string;
+  origin_commune?: string;
   destination: string;
+  destination_commune?: string;
   description: string;
   weight: string;
   volume: string;
@@ -24,7 +28,9 @@ export interface ClientPostFormValues {
 
 const EMPTY: ClientPostFormValues = {
   origin_wilaya: "",
+  origin_commune: "",
   destination: "",
+  destination_commune: "",
   description: "",
   weight: "",
   volume: "",
@@ -36,7 +42,9 @@ const EMPTY: ClientPostFormValues = {
 export function clientPostToFormValues(post: ClientPost): ClientPostFormValues {
   return {
     origin_wilaya: post.origin_wilaya || "",
+    origin_commune: (post as any).origin_commune || "",
     destination: post.destination || "",
+    destination_commune: (post as any).destination_commune || "",
     description: post.description || "",
     weight: post.weight !== null ? String(post.weight) : "",
     volume: post.volume !== null ? String(post.volume) : "",
@@ -77,6 +85,9 @@ export function ClientPostForm({
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const originCommunes = useMemo(() => getCommunesForWilaya(values.origin_wilaya), [values.origin_wilaya]);
+  const destCommunes = useMemo(() => getCommunesForWilaya(values.destination), [values.destination]);
+
   useEffect(() => {
     if (defaultPhone && !values.phone) {
       setValues((prev) => ({ ...prev, phone: defaultPhone }));
@@ -92,12 +103,6 @@ export function ClientPostForm({
     return Boolean(
       values.origin_wilaya.trim() &&
         values.destination.trim() &&
-        values.origin_wilaya !== values.destination &&
-        values.description.trim() &&
-        values.weight &&
-        Number(values.weight) > 0 &&
-        values.volume &&
-        Number(values.volume) > 0 &&
         values.phone.trim()
     );
   }, [values]);
@@ -106,17 +111,19 @@ export function ClientPostForm({
     event.preventDefault();
     setError("");
     if (!isValid) {
-      setError("Fill in all required fields. Origin and destination must be different.");
+      setError("Please fill in the required fields: Origin, Destination, and Phone.");
       return;
     }
     setIsSubmitting(true);
     try {
       await onSubmit({
         origin_wilaya: values.origin_wilaya,
+        origin_commune: values.origin_commune || undefined,
         destination: values.destination,
-        description: values.description.trim(),
-        weight: Number(values.weight),
-        volume: Number(values.volume),
+        destination_commune: values.destination_commune || undefined,
+        description: values.description.trim() || "",
+        weight: values.weight ? Number(values.weight) : 0,
+        volume: values.volume ? Number(values.volume) : 0,
         phone: values.phone.trim(),
         delivery_date: values.delivery_date || null,
         image: values.image,
@@ -134,7 +141,7 @@ export function ClientPostForm({
         <CardHeader title="Shipment" description="What needs to be delivered." />
         <div className="mt-5 grid gap-4">
           <Textarea
-            label="Description"
+            label="Description (optional)"
             placeholder="Describe what you are sending (size, fragile items, etc.)."
             value={values.description}
             onChange={(event) => set("description", event.target.value)}
@@ -142,7 +149,7 @@ export function ClientPostForm({
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
-              label="Weight"
+              label="Weight (optional)"
               type="number"
               inputMode="decimal"
               min={0}
@@ -150,10 +157,9 @@ export function ClientPostForm({
               rightAddon="kg"
               value={values.weight}
               onChange={(event) => set("weight", event.target.value)}
-              required
             />
             <Input
-              label="Volume"
+              label="Volume (optional)"
               type="number"
               inputMode="decimal"
               min={0}
@@ -161,7 +167,6 @@ export function ClientPostForm({
               rightAddon="m³"
               value={values.volume}
               onChange={(event) => set("volume", event.target.value)}
-              required
             />
           </div>
           <div>
@@ -182,25 +187,53 @@ export function ClientPostForm({
       <Card>
         <CardHeader title="Route &amp; contact" description="Where and how to reach you." />
         <div className="mt-5 grid gap-4">
-          <Select
-            label="Origin"
-            placeholder="Select pickup wilaya"
-            value={values.origin_wilaya}
-            onChange={(value) => set("origin_wilaya", value)}
-            options={WILAYAS}
-          />
-          <Select
-            label="Destination"
-            placeholder="Select drop-off wilaya"
-            value={values.destination}
-            onChange={(value) => set("destination", value)}
-            options={WILAYAS}
-          />
-          <Input
+          <div className="flex flex-col gap-1.5">
+            <Select
+              label="Origin"
+              placeholder="Select pickup wilaya"
+              value={values.origin_wilaya}
+              onChange={(value) => {
+                set("origin_wilaya", value);
+                set("origin_commune", "");
+              }}
+              options={WILAYAS}
+            />
+            {values.origin_wilaya && originCommunes.length > 0 && (
+              <Select
+                placeholder="Select commune (Optional)"
+                value={values.origin_commune || ""}
+                onChange={(v) => set("origin_commune", v)}
+                options={originCommunes}
+                className="animate-in fade-in slide-in-from-top-1"
+              />
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Select
+              label="Destination"
+              placeholder="Select drop-off wilaya"
+              value={values.destination}
+              onChange={(value) => {
+                set("destination", value);
+                set("destination_commune", "");
+              }}
+              options={WILAYAS}
+            />
+            {values.destination && destCommunes.length > 0 && (
+              <Select
+                placeholder="Select commune (Optional)"
+                value={values.destination_commune || ""}
+                onChange={(v) => set("destination_commune", v)}
+                options={destCommunes}
+                className="animate-in fade-in slide-in-from-top-1"
+              />
+            )}
+          </div>
+          <DatePicker
             label="Preferred delivery date (optional)"
-            type="date"
             value={values.delivery_date}
-            onChange={(event) => set("delivery_date", event.target.value)}
+            onChange={(date) => set("delivery_date", date)}
           />
           <Input
             label="Phone"
@@ -210,7 +243,6 @@ export function ClientPostForm({
             placeholder="6 12 34 56 78"
             value={values.phone}
             onChange={(event) => set("phone", event.target.value)}
-            required
           />
         </div>
       </Card>
