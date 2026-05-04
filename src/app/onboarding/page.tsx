@@ -1,105 +1,229 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import Button from "@/components/ui/Button";
+import React, { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Camera } from "lucide-react";
+import { Alert } from "@/components/ui/Alert";
+import { Avatar } from "@/components/ui/Avatar";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { AuthShell } from "@/components/layout/AuthShell";
+import { authApi, ApiError, storageApi, type AccountType } from "@/lib/api";
+import { WILAYAS } from "@/lib/wilayas";
+
+const VEHICLE_TYPES = ["Motorcycle", "Small van", "Medium van", "Large van", "Truck"] as const;
+const COMPANY_SIZES = [
+  "1-5 employees",
+  "6-20 employees",
+  "21-50 employees",
+  "51-200 employees",
+  "200+ employees",
+] as const;
+const DELIVERY_FOCUS = [
+  "Documents and small parcels",
+  "Furniture and home goods",
+  "Electronics",
+  "E-commerce orders",
+  "Food and groceries",
+  "Bulk freight",
+] as const;
+
+function decodeJwtPayload<T>(token: string): T | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    const json =
+      typeof atob === "function"
+        ? atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))
+        : Buffer.from(parts[1], "base64").toString("utf8");
+    return JSON.parse(json) as T;
+  } catch {
+    return null;
+  }
+}
 
 function OnboardingContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const email = useMemo(() => searchParams.get("email") || "", [searchParams]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [accountType, setAccountType] = useState<AccountType>("individual");
 
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  const [profilePictureUrl, setProfilePictureUrl] = useState<string | null>(null);
+  const [operatingCity, setOperatingCity] = useState("");
+  const [deliveryFocus, setDeliveryFocus] = useState("");
+  const [vehicleType, setVehicleType] = useState("");
+  const [companySize, setCompanySize] = useState("");
+  const [averageDailyOrders, setAverageDailyOrders] = useState("");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const [error, setError] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const stored = window.sessionStorage.getItem("triqi_onboarding_token");
+    if (!stored) {
+      router.replace("/login");
+      return;
+    }
+    setToken(stored);
+    const payload = decodeJwtPayload<{ accountType?: AccountType }>(stored);
+    if (payload?.accountType === "enterprise") setAccountType("enterprise");
+  }, [router]);
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : null;
-      setPreviewUrl(result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleContinue = async () => {
-    setIsSaving(true);
+    setIsUploading(true);
+    setError("");
     try {
-      if (previewUrl) {
-        localStorage.setItem("triqi_pending_profile_picture", previewUrl);
-      }
-      router.push(`/login${email ? `?email=${encodeURIComponent(email)}` : ""}`);
+      const url = await storageApi.upload(file);
+      setProfilePictureUrl(url);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Unable to upload picture.");
     } finally {
-      setIsSaving(false);
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
-  const handleSkip = () => {
-    router.push(`/login${email ? `?email=${encodeURIComponent(email)}` : ""}`);
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!token) return;
+    setError("");
+
+    if (!operatingCity || !deliveryFocus) {
+      setError("Operating city and delivery focus are required.");
+      return;
+    }
+    if (accountType === "individual" && !vehicleType) {
+      setError("Vehicle type is required.");
+      return;
+    }
+    if (accountType === "enterprise" && !companySize) {
+      setError("Company size is required.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await authApi.completeProfile({
+        token,
+        profilePictureUrl,
+        operatingCity,
+        deliveryFocus,
+        vehicleType: accountType === "individual" ? vehicleType : null,
+        companySize: accountType === "enterprise" ? companySize : null,
+        averageDailyOrders:
+          accountType === "enterprise" && averageDailyOrders ? Number(averageDailyOrders) : null,
+        notificationsEnabled,
+      });
+      window.sessionStorage.removeItem("triqi_onboarding_token");
+      router.replace("/client");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Unable to save your profile.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="flex flex-col h-full bg-white relative">
-      <div className="bg-triqiRed pt-14 pb-20 px-6 rounded-b-3xl">
-        <h1 className="text-white text-3xl font-bold text-center">Set Your Profile Picture</h1>
-      </div>
-
-      <div className="flex-1 bg-white mx-5 -mt-8 rounded-t-3xl rounded-b-3xl shadow-lg p-6 flex flex-col z-10">
-        <p className="text-gray-600 text-sm text-center mt-2">
-          Add a profile photo now, or skip and do it later.
-        </p>
-
-        <div className="mt-6 flex flex-col items-center">
-          <div className="w-28 h-28 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center">
-            {previewUrl ? (
-              <img src={previewUrl} alt="Profile preview" className="w-full h-full object-cover" />
-            ) : (
-              <span className="text-gray-400 text-xs text-center px-2">No photo selected</span>
-            )}
-          </div>
-
-          <label className="mt-4 inline-flex items-center justify-center rounded-full border border-triqiRed text-triqiRed font-semibold px-4 py-2 cursor-pointer hover:bg-red-50">
-            Upload Picture
-            <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-          </label>
-        </div>
-
-        <div className="mt-8 space-y-3">
-          <Button type="button" variant="primary" onClick={handleContinue} disabled={isSaving}>
-            {isSaving ? "Saving..." : "Continue"}
-          </Button>
-
-          <button
+    <AuthShell
+      title="Set up your profile"
+      subtitle="A few details so the right shipments and trips reach you."
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <div className="flex flex-col items-center gap-3">
+          <Avatar src={profilePictureUrl} name="You" size={88} />
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            disabled={isUploading}
+          />
+          <Button
             type="button"
-            onClick={handleSkip}
-            className="w-full rounded-full bg-gray-100 text-gray-700 font-bold py-3 hover:bg-gray-200"
+            variant="outline"
+            size="sm"
+            iconLeft={<Camera size={14} />}
+            onClick={() => fileInputRef.current?.click()}
+            isLoading={isUploading}
           >
-            Skip for now
-          </button>
+            {profilePictureUrl ? "Change photo" : "Add photo"}
+          </Button>
         </div>
 
-        <div className="text-center mt-auto pt-6">
-          <Link href="/login" className="text-xs text-gray-500 hover:text-triqiRed font-semibold">
-            Back to Log In
-          </Link>
-        </div>
-      </div>
-    </div>
+        <Select
+          label="Operating city"
+          placeholder="Select a wilaya"
+          value={operatingCity}
+          onChange={setOperatingCity}
+          options={WILAYAS}
+        />
+
+        <Select
+          label="Delivery focus"
+          placeholder="What do you mainly handle?"
+          value={deliveryFocus}
+          onChange={setDeliveryFocus}
+          options={DELIVERY_FOCUS}
+        />
+
+        {accountType === "individual" ? (
+          <Select
+            label="Vehicle type"
+            placeholder="Choose a vehicle"
+            value={vehicleType}
+            onChange={setVehicleType}
+            options={VEHICLE_TYPES}
+          />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              label="Company size"
+              placeholder="Number of employees"
+              value={companySize}
+              onChange={setCompanySize}
+              options={COMPANY_SIZES}
+            />
+            <Input
+              label="Average orders per day (optional)"
+              type="number"
+              min={0}
+              value={averageDailyOrders}
+              onChange={(event) => setAverageDailyOrders(event.target.value)}
+            />
+          </div>
+        )}
+
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={notificationsEnabled}
+            onChange={(event) => setNotificationsEnabled(event.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-[var(--color-border-strong)] text-[var(--color-brand-500)] focus:ring-[var(--color-brand-500)]"
+          />
+          <span className="text-[var(--color-fg-secondary)]">
+            Send me email notifications when matching trips or requests are posted.
+          </span>
+        </label>
+
+        {error ? <Alert tone="error">{error}</Alert> : null}
+
+        <Button type="submit" fullWidth size="lg" isLoading={isSubmitting}>
+          Finish setup
+        </Button>
+      </form>
+    </AuthShell>
   );
 }
 
 export default function OnboardingPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex items-center justify-center h-full">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-triqiRed" />
-        </div>
-      }
-    >
+    <Suspense fallback={null}>
       <OnboardingContent />
     </Suspense>
   );

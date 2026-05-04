@@ -1,48 +1,77 @@
-import React from 'react';
+import React from "react";
+import { cn } from "@/lib/cn";
 
-// Explication TS (TypeScript) pour le prof : On définit ici exactement 
-// ce qu'un bouton a le droit de recevoir (texte, type 'submit' ou 'button', couleur rouge ou gris)
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline';
+type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type Size = "sm" | "md" | "lg";
+
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant;
+  size?: Size;
   fullWidth?: boolean;
-  children: React.ReactNode;
+  isLoading?: boolean;
+  iconLeft?: React.ReactNode;
+  iconRight?: React.ReactNode;
 }
 
-/**
- * Composant Bouton Réutilisable (UI Component)
- * 
- * Justification : On factorise le style du bouton ici. Si on veut arrondir TOUS les boutons
- * demain, on le fait ici (rounded-full) et ça se change partout ! Ça évite la duplication de code.
- */
-export default function Button({ 
-  variant = 'primary', 
-  fullWidth = true, 
-  children, 
-  className = '',
-  ...props 
-}: ButtonProps) {
-  
-  // Le style de base commun à tous les boutons (padding, arrondi, texte centré)
-  let baseStyle = "font-bold py-3 px-4 rounded-full transition-colors flex justify-center items-center text-sm md:text-base";
-  
-  // On change la couleur selon la 'variante' choisie
-  if (variant === 'primary') {
-    baseStyle += " bg-triqiRed text-white hover:bg-red-700"; // Rouge TriQI+
-  } else if (variant === 'secondary') {
-    baseStyle += " bg-gray-200 text-gray-800 hover:bg-gray-300"; // Gris (ex: bouton Sign Up de l'accueil)
-  } else if (variant === 'outline') {
-    baseStyle += " border-2 border-triqiRed text-triqiRed hover:bg-red-50"; // Rouge mais transparent
-  }
+const VARIANT_STYLES: Record<Variant, string> = {
+  primary:
+    "bg-[var(--color-brand-500)] text-white hover:bg-[var(--color-brand-600)] active:bg-[var(--color-brand-700)] disabled:bg-[var(--color-brand-300)] shadow-sm",
+  secondary:
+    "bg-[var(--color-fg-primary)] text-white hover:bg-slate-800 active:bg-slate-900 disabled:bg-slate-400",
+  outline:
+    "border border-[var(--color-border)] bg-white text-[var(--color-fg-primary)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-60",
+  ghost:
+    "bg-transparent text-[var(--color-fg-primary)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-60",
+  danger:
+    "bg-[var(--color-danger)] text-white hover:bg-red-700 active:bg-red-800 disabled:bg-red-300",
+};
 
-  // Option: Si fullWidth est vrai (par défaut oui), le bouton prend 100% de la largeur du parent
-  if (fullWidth) {
-    baseStyle += " w-full";
-  }
+const SIZE_STYLES: Record<Size, string> = {
+  sm: "h-9 px-3 text-sm",
+  md: "h-11 px-5 text-sm",
+  lg: "h-12 px-6 text-base",
+};
 
-  // className="${baseStyle} ${className}" : Permet d'ajouter des styles custom à l'appel si besoin
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "primary",
+    size = "md",
+    fullWidth = false,
+    isLoading = false,
+    iconLeft,
+    iconRight,
+    className,
+    children,
+    disabled,
+    type = "button",
+    ...rest
+  },
+  ref
+) {
   return (
-    <button className={`${baseStyle} ${className}`} {...props}>
-      {children}
+    <button
+      ref={ref}
+      type={type}
+      disabled={disabled || isLoading}
+      className={cn(
+        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:cursor-not-allowed",
+        VARIANT_STYLES[variant],
+        SIZE_STYLES[size],
+        fullWidth && "w-full",
+        className
+      )}
+      {...rest}
+    >
+      {isLoading ? (
+        <span
+          aria-hidden
+          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+        />
+      ) : (
+        iconLeft
+      )}
+      <span>{children}</span>
+      {!isLoading && iconRight}
     </button>
   );
-}
+});

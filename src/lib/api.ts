@@ -1,292 +1,410 @@
-// URL de notre serveur backend Express Local
-const API_URL = "http://localhost:5000/api";
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api").replace(
+  /\/$/,
+  ""
+);
 
-export const authAPI = {
-  register: async (userData: any) => {
-    const response = await fetch(`${API_URL}/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(userData),
-    });
+const TOKEN_KEY = "triqi_token";
+const USER_KEY = "triqi_user";
 
-    const data = await response.json();
+export type AccountType = "individual" | "enterprise";
 
-    if (!response.ok) {
-      throw new Error(data.message || "Sign up failed.");
+export interface AuthSummary {
+  id: number | string;
+  firstName: string;
+  lastName?: string;
+  role: string;
+  accountType: AccountType;
+  profilePictureUrl: string | null;
+  emailVerified?: boolean;
+  onboardingCompleted: boolean;
+}
+
+export interface UserProfile extends AuthSummary {
+  email: string;
+  phone: string;
+  dateOfBirth: string | null;
+  companyName: string;
+  companyAddress: string;
+  companyWebsite: string;
+  operatingCity: string;
+  deliveryFocus: string;
+  vehicleType: string;
+  companySize: string;
+  averageDailyOrders: number | null;
+  notificationsEnabled: boolean;
+  status: string;
+  emailVerified: boolean;
+}
+
+export interface PostUser {
+  id: number;
+  first_name: string;
+  last_name: string;
+  company_name: string | null;
+  account_type: AccountType;
+  image: string | null;
+}
+
+export interface ClientPost {
+  id: number;
+  user: number | null;
+  origin_wilaya: string;
+  destination: string;
+  weight: number | null;
+  volume: number | null;
+  description: string | null;
+  phone: string | null;
+  image: string | null;
+  delivery_date: string | null;
+  created_at: string;
+  users?: PostUser | null;
+}
+
+export interface ShipperPost {
+  id: number;
+  user: number | null;
+  origin_wilaya: string;
+  destination: string;
+  wilaya_passage: string[];
+  type: string | null;
+  weight: number | null;
+  volume: number | null;
+  phone: string | null;
+  description: string | null;
+  image: string | null;
+  availability_date: string | null;
+  created_at: string;
+  users?: PostUser | null;
+}
+
+class ApiError extends Error {
+  status: number;
+  details?: unknown;
+  constructor(message: string, status: number, details?: unknown) {
+    super(message);
+    this.status = status;
+    this.details = details;
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}, withAuth = false): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (withAuth) {
+    const token = getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  } catch (_error) {
+    throw new ApiError("Unable to reach the server. Check your connection.", 0);
+  }
+
+  let payload: unknown = null;
+  const text = await response.text();
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = { message: text };
     }
+  }
 
-    return data;
-  },
+  if (!response.ok) {
+    const message =
+      (payload && typeof payload === "object" && "message" in payload && typeof (payload as { message?: string }).message === "string"
+        ? (payload as { message: string }).message
+        : null) || "Something went wrong.";
+    throw new ApiError(message, response.status, payload);
+  }
 
-  login: async (credentials: { identifier: string; password: string }) => {
-    const response = await fetch(`${API_URL}/auth/login`, {
+  return (payload as T) ?? ({} as T);
+}
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function getStoredUser(): AuthSummary | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.localStorage.getItem(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AuthSummary;
+  } catch {
+    return null;
+  }
+}
+
+function persistSession(token: string, user: AuthSummary) {
+  window.localStorage.setItem(TOKEN_KEY, token);
+  window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+function clearSession() {
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(USER_KEY);
+}
+
+function buildQuery(params: Record<string, unknown>) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const stringified = search.toString();
+  return stringified ? `?${stringified}` : "";
+}
+
+export const authApi = {
+  async register(payload: {
+    accountType: AccountType;
+    firstName?: string;
+    lastName?: string;
+    contactFirstName?: string;
+    contactLastName?: string;
+    companyName?: string;
+    companyAddress?: string;
+    companyWebsite?: string;
+    dateOfBirth?: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) {
+    return request<{ message: string; user: AuthSummary }>("/auth/register", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(credentials),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Login failed.");
-    }
-
-    if (data.token) {
-      localStorage.setItem("triqi_token", data.token);
-      localStorage.setItem("triqi_user", JSON.stringify(data.user));
-    }
-
-    return data;
-  },
-
-  completeProfile: async (payload: any) => {
-    const response = await fetch(`${API_URL}/auth/complete-profile`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+  },
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Profile completion failed.");
-    }
-
-    if (data.token) {
-      localStorage.setItem("triqi_token", data.token);
-      localStorage.setItem("triqi_user", JSON.stringify(data.user));
-    }
-
+  async login(payload: { identifier: string; password: string }) {
+    const data = await request<{ token: string; user: AuthSummary; message: string }>(
+      "/auth/login",
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+    persistSession(data.token, data.user);
     return data;
   },
 
-  forgotPassword: async (email: string) => {
-    const response = await fetch(`${API_URL}/auth/forgot-password`, {
+  async sendEmailOtp(email: string) {
+    return request<{ message: string; maskedEmail: string }>("/auth/send-email-otp", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      const detail = data.providerError
-        ? `${data.message || "Failed to send code."} ${data.providerError}`
-        : data.message;
-      throw new Error(detail || "Failed to send code.");
-    }
-
-    return data;
   },
 
-  verifyOTP: async (email: string, code: string) => {
-    const response = await fetch(`${API_URL}/auth/verify-otp`, {
+  async verifyEmail(email: string, code: string) {
+    return request<{ message: string; onboardingToken: string; user: AuthSummary }>(
+      "/auth/verify-email",
+      { method: "POST", body: JSON.stringify({ email, code }) }
+    );
+  },
+
+  async forgotPassword(email: string) {
+    return request<{ message: string; maskedEmail: string }>("/auth/forgot-password", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async verifyResetOtp(email: string, code: string) {
+    return request<{ message: string; resetToken: string }>("/auth/verify-otp", {
+      method: "POST",
       body: JSON.stringify({ email, code }),
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Invalid code.");
-    }
-
-    return data;
   },
 
-  resetPassword: async (token: string, password: string) => {
-    const response = await fetch(`${API_URL}/auth/reset-password`, {
+  async resetPassword(token: string, password: string) {
+    return request<{ message: string }>("/auth/reset-password", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, password }),
     });
+  },
 
-    const data = await response.json();
+  async completeProfile(payload: {
+    token: string;
+    profilePictureUrl?: string | null;
+    operatingCity: string;
+    deliveryFocus: string;
+    vehicleType?: string | null;
+    companySize?: string | null;
+    averageDailyOrders?: number | null;
+    notificationsEnabled?: boolean;
+  }) {
+    const data = await request<{ token: string; user: AuthSummary; message: string }>(
+      "/auth/complete-profile",
+      { method: "POST", body: JSON.stringify(payload) }
+    );
+    persistSession(data.token, data.user);
+    return data;
+  },
+
+  async getProfile() {
+    return request<{ user: UserProfile }>("/auth/profile", { method: "GET" }, true);
+  },
+
+  async updateProfile(payload: Partial<UserProfile>) {
+    const data = await request<{ user: UserProfile; message: string }>(
+      "/auth/profile",
+      { method: "PUT", body: JSON.stringify(payload) },
+      true
+    );
+    if (typeof window !== "undefined") {
+      const summary: AuthSummary = {
+        id: data.user.id,
+        firstName: data.user.firstName,
+        lastName: data.user.lastName,
+        role: data.user.role,
+        accountType: data.user.accountType,
+        profilePictureUrl: data.user.profilePictureUrl,
+        emailVerified: data.user.emailVerified,
+        onboardingCompleted: data.user.onboardingCompleted,
+      };
+      window.localStorage.setItem(USER_KEY, JSON.stringify(summary));
+    }
+    return data;
+  },
+
+  logout() {
+    clearSession();
+  },
+};
+
+export interface PostListQuery {
+  q?: string;
+  origin_wilaya?: string;
+  destination?: string;
+  type?: string;
+  limit?: number;
+  offset?: number;
+  [key: string]: string | number | undefined;
+}
+
+export const postsApi = {
+  async listClient(params: PostListQuery = {}) {
+    const { posts } = await request<{ posts: ClientPost[] }>(
+      `/posts/client${buildQuery(params)}`,
+      { method: "GET" }
+    );
+    return posts;
+  },
+  async listShipper(params: PostListQuery = {}) {
+    const { posts } = await request<{ posts: ShipperPost[] }>(
+      `/posts/shipper${buildQuery(params)}`,
+      { method: "GET" }
+    );
+    return posts;
+  },
+  async getClient(id: string | number) {
+    const { post } = await request<{ post: ClientPost }>(`/posts/client/${id}`, { method: "GET" });
+    return post;
+  },
+  async getShipper(id: string | number) {
+    const { post } = await request<{ post: ShipperPost }>(`/posts/shipper/${id}`, { method: "GET" });
+    return post;
+  },
+  async getClientMatches(id: string | number) {
+    const { matches } = await request<{ matches: ShipperPost[] }>(
+      `/posts/client/${id}/matches`,
+      { method: "GET" }
+    );
+    return matches;
+  },
+  async getShipperMatches(id: string | number) {
+    const { matches } = await request<{ matches: ClientPost[] }>(
+      `/posts/shipper/${id}/matches`,
+      { method: "GET" }
+    );
+    return matches;
+  },
+  async createClient(payload: Partial<ClientPost>) {
+    const { post } = await request<{ post: ClientPost }>(
+      "/posts/client",
+      { method: "POST", body: JSON.stringify(payload) },
+      true
+    );
+    return post;
+  },
+  async createShipper(payload: Partial<ShipperPost>) {
+    const { post } = await request<{ post: ShipperPost }>(
+      "/posts/shipper",
+      { method: "POST", body: JSON.stringify(payload) },
+      true
+    );
+    return post;
+  },
+  async updateClient(id: string | number, payload: Partial<ClientPost>) {
+    const { post } = await request<{ post: ClientPost }>(
+      `/posts/client/${id}`,
+      { method: "PUT", body: JSON.stringify(payload) },
+      true
+    );
+    return post;
+  },
+  async updateShipper(id: string | number, payload: Partial<ShipperPost>) {
+    const { post } = await request<{ post: ShipperPost }>(
+      `/posts/shipper/${id}`,
+      { method: "PUT", body: JSON.stringify(payload) },
+      true
+    );
+    return post;
+  },
+  async deleteClient(id: string | number) {
+    return request<{ message: string }>(`/posts/client/${id}`, { method: "DELETE" }, true);
+  },
+  async deleteShipper(id: string | number) {
+    return request<{ message: string }>(`/posts/shipper/${id}`, { method: "DELETE" }, true);
+  },
+  async listMine() {
+    return request<{ clientPosts: ClientPost[]; shipperPosts: ShipperPost[] }>(
+      "/posts/mine",
+      { method: "GET" },
+      true
+    );
+  },
+};
+
+export const storageApi = {
+  async upload(file: File): Promise<string> {
+    const token = getToken();
+    if (!token) throw new ApiError("You must be logged in to upload files.", 401);
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch(`${API_BASE_URL}/storage/upload`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+
+    const text = await response.text();
+    let payload: unknown = null;
+    if (text) {
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        payload = { message: text };
+      }
+    }
 
     if (!response.ok) {
-      throw new Error(data.message || "Password reset failed.");
+      const message =
+        (payload && typeof payload === "object" && "message" in payload && typeof (payload as { message?: string }).message === "string"
+          ? (payload as { message: string }).message
+          : null) || "Upload failed.";
+      throw new ApiError(message, response.status, payload);
     }
 
-    return data;
-  },
-
-  logout: () => {
-    localStorage.removeItem("triqi_token");
-    localStorage.removeItem("triqi_user");
-  },
-
-  getProfile: async () => {
-    const token = localStorage.getItem("triqi_token");
-    if (!token) throw new Error("You are not authenticated.");
-
-    const response = await fetch(`${API_URL}/auth/profile`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) throw new Error(data.message || "Unable to fetch profile.");
-
-    if (data.user) {
-      localStorage.setItem("triqi_user", JSON.stringify(data.user));
-    }
-
-    return data;
-  },
-
-  updateProfile: async (profileData: any) => {
-    const token = localStorage.getItem("triqi_token");
-    if (!token) throw new Error("You are not authenticated.");
-
-    const response = await fetch(`${API_URL}/auth/profile`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(profileData),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) throw new Error(data.message || "Unable to update profile.");
-
-    if (data.user) {
-      localStorage.setItem("triqi_user", JSON.stringify(data.user));
-    }
-
-    return data;
-  },
-
-  getToken: () => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("triqi_token");
-  },
-
-  getUser: () => {
-    if (typeof window === "undefined") return null;
-    const user = localStorage.getItem("triqi_user");
-    return user ? JSON.parse(user) : null;
+    const url = (payload as { url?: string })?.url;
+    if (!url) throw new ApiError("Upload did not return a URL.", 500);
+    return url;
   },
 };
 
-// ---------------------------
-// Posts API
-// ---------------------------
-export const postsAPI = {
-  listClientPosts: async () => {
-    const response = await fetch(`${API_URL}/posts/client`, { method: "GET" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Failed to fetch client posts.");
-    return data.posts || [];
-  },
-
-  listShipperPosts: async () => {
-    const response = await fetch(`${API_URL}/posts/shipper`, { method: "GET" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Failed to fetch shipper posts.");
-    return data.posts || [];
-  },
-
-  // ✅ NEW: Get ONE shipper post by id
-  getShipperPostById: async (id: string | number) => {
-    const response = await fetch(`${API_URL}/posts/shipper/${id}`, { method: "GET" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Failed to fetch shipper post.");
-    return data.post;
-  },
-
-  // ✅ NEW: Get ONE client post by id (optionnel)
-  getClientPostById: async (id: string | number) => {
-    const response = await fetch(`${API_URL}/posts/client/${id}`, { method: "GET" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Failed to fetch client post.");
-    return data.post;
-  },
-
-  createClientPost: async (postData: {
-    description?: string;
-    weight?: number | string;
-    volume?: number | string;
-    origin_wilaya: string;
-    destination: string;
-    phone?: string;
-    image?: string | null;
-  }) => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("triqi_token") : null;
-
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-
-    const response = await fetch(`${API_URL}/posts/client`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(postData),
-    });
-
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Failed to create client post.");
-    return data.post;
-  },
-
-  createShipperPost: async (postData: {
-    origin_wilaya: string;
-    destination: string;
-    wilaya_passage?: any;
-    type?: string;
-    weight?: number | string;
-    volume?: number | string;
-    phone?: string;
-    description?: string;
-    image?: string | null;
-  }) => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("triqi_token") : null;
-
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-
-    const response = await fetch(`${API_URL}/posts/shipper`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(postData),
-    });
-
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Failed to create shipper post.");
-    return data.post;
-  },
-
-  deleteClientPost: async (id: string | number) => {
-    const token = authAPI.getToken();
-    if (!token) throw new Error("You are not authenticated.");
-
-    const response = await fetch(`${API_URL}/posts/client/${id}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    const data = await response.json().catch(() => ({} as any));
-    if (!response.ok) throw new Error(data.message || "Failed to delete client post.");
-    return true;
-  },
-
-  deleteShipperPost: async (id: string | number) => {
-    const token = authAPI.getToken();
-    if (!token) throw new Error("You are not authenticated.");
-
-    const response = await fetch(`${API_URL}/posts/shipper/${id}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    const data = await response.json().catch(() => ({} as any));
-    if (!response.ok) throw new Error(data.message || "Failed to delete shipper post.");
-    return true;
-  },
-  
-};
+export { ApiError };

@@ -1,61 +1,77 @@
-"use client"; // Indique à Next.js que ce composant a besoin du navigateur (car il gère l'état 'showPassword')
+"use client";
 
-import React, { useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react'; // Icônes légères importées
+import React, { useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { cn } from "@/lib/cn";
 
-// Interface TypeScript pour contraindre strictement les propriétés
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label?: string; // Le texte au dessus de l'input (ex: "Phone Number")
-  prefixNode?: React.ReactNode; // Quelque chose à mettre à gauche (ex: le "+213")
+export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+  label?: string;
+  hint?: string;
+  errorMessage?: string;
+  leftAddon?: React.ReactNode;
+  rightAddon?: React.ReactNode;
 }
 
-/**
- * Composant Input (Champ de texte) Réutilisable
- * 
- * Justification : Tous les champs de ton application (Login, Sign Up...) ont le même fond gris clair, 
- * les bords arrondis (rounded-xl), et le texte au-dessus. Cette logique est gérée ici une seule fois.
- * BONUS : Le système pour masquer/afficher le mot de passe (l'œil) est géré automatiquement !
- */
-export default function Input({ label, type = 'text', prefixNode, className = '', ...props }: InputProps) {
-  // L'état (state) pour gérer si on montre le mot de passe (type text) ou si on le cache (type password)
-  const [showPassword, setShowPassword] = useState(false);
-  
-  // Si le type natif était 'password', on doit vérifier si showPassword est vrai ou pas
-  const isPasswordType = type === 'password';
-  const currentType = isPasswordType ? (showPassword ? 'text' : 'password') : type;
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
+  { label, hint, errorMessage, leftAddon, rightAddon, className, type = "text", id, ...rest },
+  ref
+) {
+  const reactId = useId();
+  const inputId = id || reactId;
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === "password";
+  const inputType = isPassword ? (visible ? "text" : "password") : type;
 
   return (
-    <div className={`flex flex-col mb-4 ${className}`}>
-      {/* Si un label est fourni, on l'affiche au dessus */}
-      {label && (
-        <label className="text-sm font-semibold text-gray-700 mb-1 ml-1">{label}</label>
-      )}
+    <div className={cn("flex flex-col gap-1", className)}>
+      {label ? (
+        <label htmlFor={inputId} className="text-sm font-medium text-[var(--color-fg-secondary)]">
+          {label}
+        </label>
+      ) : null}
 
-      {/* Le conteneur du champ de saisie (fond gris, flex) */}
-      <div className="flex items-center bg-[#F1F3F5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-triqiRed transition-all">
-        
-        {/* S'il y a un préfixe (ex: "+213"), on l'affiche à gauche */}
-        {prefixNode && <div className="mr-3 text-gray-500 font-medium">{prefixNode}</div>}
+      <div
+        className={cn(
+          "flex h-11 items-center gap-2 rounded-xl border bg-white px-3 text-sm transition-colors",
+          errorMessage
+            ? "border-[var(--color-danger)] focus-within:border-[var(--color-danger)]"
+            : "border-[var(--color-border)] focus-within:border-[var(--color-brand-500)]",
+          rest.disabled && "bg-[var(--color-surface-subtle)] text-[var(--color-fg-muted)]"
+        )}
+      >
+        {leftAddon ? (
+          <span className="text-sm text-[var(--color-fg-muted)] shrink-0">{leftAddon}</span>
+        ) : null}
 
-        {/* Le champ de saisie lui-même */}
-        <input 
-          type={currentType}
-          className="bg-transparent flex-1 w-full text-gray-900 placeholder-gray-400 font-medium"
-          {...props}
+        <input
+          ref={ref}
+          id={inputId}
+          type={inputType}
+          className="flex-1 min-w-0 bg-transparent text-[var(--color-fg-primary)] placeholder:text-[var(--color-fg-subtle)] outline-none"
+          {...rest}
         />
 
-        {/* L'icône (œil) uniquement si c'est un champ mot de passe */}
-        {isPasswordType && (
-          <button 
-            type="button" 
-            onClick={() => setShowPassword(!showPassword)}
-            className="text-gray-500 hover:text-gray-700 focus:outline-none ml-2"
+        {isPassword ? (
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            className="text-[var(--color-fg-muted)] hover:text-[var(--color-fg-primary)]"
+            aria-label={visible ? "Hide password" : "Show password"}
           >
-            {/* Si c'est visible, on montre l'œil barré (pour cacher). Sinon on montre l'œil normal pour dévoiler */}
-            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
-        )}
+        ) : null}
+
+        {!isPassword && rightAddon ? (
+          <span className="text-sm text-[var(--color-fg-muted)] shrink-0">{rightAddon}</span>
+        ) : null}
       </div>
+
+      {errorMessage ? (
+        <p className="text-xs font-medium text-[var(--color-danger)]">{errorMessage}</p>
+      ) : hint ? (
+        <p className="text-xs text-[var(--color-fg-muted)]">{hint}</p>
+      ) : null}
     </div>
   );
-}
+});
